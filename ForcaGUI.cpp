@@ -7,6 +7,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <algorithm>
 #include <ctime>
 #include <iostream>
 #include <string>
@@ -29,13 +31,56 @@ const sf::Color COR_BOTAO(46, 54, 72);
 const sf::Color COR_BOTAO_HOVER(66, 78, 104);
 const sf::Color COR_BOTAO_OFF(34, 39, 52);
 
-enum class Estado { Menu, EscolhePalavra, Jogando, Fim };
+enum class Estado { Menu, Categoria, EscolhePalavra, Jogando, Fim };
 
-const vector<string> PALAVRAS = {
-    "abacaxi", "manga", "morango", "laranja", "banana", "melancia", "cachorro",
-    "computador", "programacao", "teclado", "elefante", "girafa", "borboleta",
-    "chocolate", "bicicleta", "janela", "montanha", "foguete", "tartaruga",
-    "biblioteca", "caminhao", "guitarra", "pinguim", "vulcao", "sorvete"};
+struct Palavra {
+    string categoria;
+    string texto;
+};
+
+// Lista de emergencia, usada se palavras.txt nao for encontrado
+const vector<Palavra> PALAVRAS_PADRAO = {
+    {"Frutas", "abacaxi"},   {"Frutas", "manga"},      {"Frutas", "morango"},
+    {"Animais", "elefante"}, {"Animais", "girafa"},    {"Animais", "pinguim"},
+    {"Objetos", "teclado"},  {"Objetos", "bicicleta"}, {"Lugares", "montanha"},
+};
+
+bool palavraValida(const string& p) {
+    if (p.size() < 2 || p.size() > TAMANHO_MAXIMO_PALAVRA) return false;
+    for (char c : p)
+        if (c < 'a' || c > 'z') return false;
+    return true;
+}
+
+string aparar(const string& s) {
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == string::npos) return "";
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+// Le "Categoria;palavra" por linha. Ignora linhas vazias, comentarios (#) e palavras invalidas.
+vector<Palavra> carregaPalavras() {
+    vector<Palavra> lista;
+    const char* caminhos[] = {"palavras.txt", "../palavras.txt"};
+    for (const char* caminho : caminhos) {
+        ifstream arq(caminho);
+        if (!arq) continue;
+        string linha;
+        while (getline(arq, linha)) {
+            linha = aparar(linha);
+            if (linha.empty() || linha[0] == '#') continue;
+            size_t pv = linha.find(';');
+            if (pv == string::npos) continue;
+            string cat = aparar(linha.substr(0, pv));
+            string pal = aparar(linha.substr(pv + 1));
+            for (char& c : pal) c = (char)tolower((unsigned char)c);
+            if (!cat.empty() && palavraValida(pal)) lista.push_back({cat, pal});
+        }
+        if (!lista.empty()) return lista;
+    }
+    return PALAVRAS_PADRAO;
+}
 
 // ------------------------------------------------------------------ helpers
 sf::Font fonte;
@@ -111,9 +156,11 @@ struct Jogo {
     int erros = 0;
     bool doisJogadores = false;
     string mensagem;
+    string dica;  // categoria da palavra
 
-    void novo(const string& p) {
+    void novo(const string& p, const string& d) {
         palavra = p;
+        dica = d;
         arriscadas.clear();
         erros = 0;
         mensagem = "Digite uma letra!";
@@ -210,7 +257,9 @@ vector<Botao> criaTeclado() {
 
 // -------------------------------------------------------------------- main
 int main() {
-    srand((unsigned)time(nullptr));
+    // FORCA_SEED=<n> fixa o sorteio (util para testes e gravacoes)
+    const char* semente = getenv("FORCA_SEED");
+    srand(semente ? (unsigned)atoi(semente) : (unsigned)time(nullptr));
 
     if (!carregaFonte()) {
         cerr << "Nao encontrei nenhuma fonte. Coloque um arquivo .ttf em fonts/font.ttf\n";
@@ -226,6 +275,30 @@ int main() {
     vector<Botao> teclado = criaTeclado();
     sf::Clock relogio;
 
+    // palavras e categorias
+    vector<Palavra> palavras = carregaPalavras();
+    vector<string> categorias;
+    for (const Palavra& p : palavras)
+        if (find(categorias.begin(), categorias.end(), p.categoria) == categorias.end()) categorias.push_back(p.categoria);
+    string categoriaEscolhida;  // vazio = todas
+
+    // botoes de categoria: "Todas" + uma por categoria (2 colunas)
+    vector<Botao> botoesCategoria;
+    {
+        const float larg = 300.f, alt = 52.f, esp = 16.f;
+        for (size_t i = 0; i <= categorias.size(); i++) {
+            Botao b;
+            float x = LARGURA / 2.f - larg - esp / 2.f + (float)(i % 2) * (larg + esp);
+            float y = 200.f + (float)(i / 2) * (alt + esp);
+            b.area = sf::FloatRect(x, y, larg, alt);
+            b.rotulo = i == 0 ? "Todas as categorias" : categorias[i - 1];
+            botoesCategoria.push_back(b);
+        }
+    }
+
+    // placar da sessao
+    int vitorias = 0, derrotas = 0;
+
     Botao bSozinho{{LARGURA / 2.f - 160, 230, 320, 56}, "Jogar sozinho"};
     Botao bDupla{{LARGURA / 2.f - 160, 305, 320, 56}, "Jogar em dupla"};
     Botao bSair{{LARGURA / 2.f - 160, 380, 320, 56}, "Sair"};
@@ -238,9 +311,28 @@ int main() {
             digitando.clear();
             estado = Estado::EscolhePalavra;
         } else {
-            jogo.novo(PALAVRAS[rand() % PALAVRAS.size()]);
+            vector<const Palavra*> candidatas;
+            for (const Palavra& p : palavras)
+                if (categoriaEscolhida.empty() || p.categoria == categoriaEscolhida) candidatas.push_back(&p);
+            const Palavra& sorteada = *candidatas[rand() % candidatas.size()];
+            jogo.novo(sorteada.texto, sorteada.categoria);
             estado = Estado::Jogando;
         }
+    };
+
+    // Escolha do modo no menu: sozinho passa pela escolha de categoria
+    auto escolheModo = [&](bool dupla) {
+        jogo.doisJogadores = dupla;
+        if (dupla) iniciaPartida();
+        else estado = Estado::Categoria;
+    };
+
+    // Chamado depois de cada palpite: registra o placar quando a partida acaba
+    auto verificaFim = [&]() {
+        if (!jogo.terminou()) return;
+        if (jogo.acertou()) vitorias++;
+        else derrotas++;
+        estado = Estado::Fim;
     };
 
     while (janela.isOpen()) {
@@ -261,21 +353,21 @@ int main() {
                 char c = (char)e.text.unicode;
                 if (estado == Estado::Jogando && isalpha((unsigned char)c)) {
                     jogo.arrisca(c);
-                    if (jogo.terminou()) estado = Estado::Fim;
+                    verificaFim();
                 } else if (estado == Estado::EscolhePalavra) {
                     if (isalpha((unsigned char)c) && digitando.size() < TAMANHO_MAXIMO_PALAVRA) {
                         digitando += (char)tolower((unsigned char)c);
                     } else if (c == 8 && !digitando.empty()) {  // backspace
                         digitando.pop_back();
                     } else if ((c == '\r' || c == '\n') && digitando.size() >= 2) {
-                        jogo.novo(digitando);
+                        jogo.novo(digitando, "");
                         estado = Estado::Jogando;
                     }
                 } else if (estado == Estado::Fim && (c == '\r' || c == '\n')) {
                     iniciaPartida();
                 } else if (estado == Estado::Menu) {
-                    if (c == '1') { jogo.doisJogadores = false; iniciaPartida(); }
-                    else if (c == '2') { jogo.doisJogadores = true; iniciaPartida(); }
+                    if (c == '1') escolheModo(false);
+                    else if (c == '2') escolheModo(true);
                 }
             }
 
@@ -284,9 +376,19 @@ int main() {
                 sf::Vector2f p((float)e.mouseButton.x, (float)e.mouseButton.y);
                 switch (estado) {
                     case Estado::Menu:
-                        if (bSozinho.contem(p)) { jogo.doisJogadores = false; iniciaPartida(); }
-                        else if (bDupla.contem(p)) { jogo.doisJogadores = true; iniciaPartida(); }
+                        if (bSozinho.contem(p)) escolheModo(false);
+                        else if (bDupla.contem(p)) escolheModo(true);
                         else if (bSair.contem(p)) janela.close();
+                        break;
+                    case Estado::Categoria:
+                        if (bMenu.contem(p)) { estado = Estado::Menu; break; }
+                        for (size_t i = 0; i < botoesCategoria.size(); i++) {
+                            if (botoesCategoria[i].contem(p)) {
+                                categoriaEscolhida = i == 0 ? "" : categorias[i - 1];
+                                iniciaPartida();
+                                break;
+                            }
+                        }
                         break;
                     case Estado::EscolhePalavra:
                         if (bMenu.contem(p)) estado = Estado::Menu;
@@ -296,7 +398,7 @@ int main() {
                         for (size_t i = 0; i < teclado.size(); i++) {
                             if (teclado[i].contem(p) && !jogo.jaArriscou(teclado[i].rotulo[0])) {
                                 jogo.arrisca(teclado[i].rotulo[0]);
-                                if (jogo.terminou()) estado = Estado::Fim;
+                                verificaFim();
                             }
                         }
                         break;
@@ -318,8 +420,20 @@ int main() {
             bSozinho.desenha(janela, mouse);
             bDupla.desenha(janela, mouse);
             bSair.desenha(janela, mouse);
+            texto(janela, "Placar:  " + to_string(vitorias) + (vitorias == 1 ? " vitoria" : " vitorias") + "   x   " +
+                              to_string(derrotas) + (derrotas == 1 ? " derrota" : " derrotas"),
+                  LARGURA / 2.f, 470, 22, vitorias + derrotas ? COR_DESTAQUE : sf::Color(120, 128, 146), true);
             texto(janela, "Atalhos: 1 = sozinho   2 = dupla   Esc = sair", LARGURA / 2.f, 520, 16,
                   sf::Color(120, 128, 146), true);
+        }
+
+        else if (estado == Estado::Categoria) {
+            bMenu.desenha(janela, mouse, 18);
+            texto(janela, "Escolha uma categoria", LARGURA / 2.f, 110, 40, COR_DESTAQUE, true);
+            texto(janela, "A palavra sorteada vai ser dessa categoria", LARGURA / 2.f, 160, 18,
+                  sf::Color(160, 168, 184), true);
+            for (size_t i = 0; i < botoesCategoria.size(); i++)
+                botoesCategoria[i].desenha(janela, mouse, 22, COR_TEXTO, i == 0 ? sf::Color(70, 60, 30) : COR_BOTAO);
         }
 
         else if (estado == Estado::EscolhePalavra) {
@@ -354,7 +468,11 @@ int main() {
             // palavra
             texto(janela, jogo.mascara(), 540, 150, 44,
                   estado == Estado::Fim ? (jogo.acertou() ? COR_ACERTO : COR_ERRO) : COR_DESTAQUE, true);
-            texto(janela, to_string(jogo.palavra.size()) + " letras", 540, 215, 16, sf::Color(120, 128, 146), true);
+            texto(janela, (jogo.dica.empty() ? string("") : "Dica: " + jogo.dica + "   |   ") +
+                              to_string(jogo.palavra.size()) + " letras",
+                  540, 215, 16, sf::Color(160, 168, 184), true);
+            texto(janela, to_string(vitorias) + "V  x  " + to_string(derrotas) + "D", 40, 62, 16,
+                  sf::Color(120, 128, 146));
 
             // letras erradas
             string erradas;
