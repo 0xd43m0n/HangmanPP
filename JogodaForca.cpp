@@ -3,11 +3,24 @@
 #include <string>
 #include <iostream>
 #include <time.h>
+#include <limits>
+#include <cctype>
 
 using namespace std;
 
 void limpaTela(){
     system("clear");
+}
+
+//Le um inteiro de forma segura (retorna -1 se a entrada for invalida)
+int leInteiro(){
+    int valor;
+    if(!(cin >> valor)){
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return -1;
+    }
+    return valor;
 }
 
 string retornaPalavraAleatoria(){
@@ -24,7 +37,7 @@ string retornaPalavraAleatoria(){
     return palavras[indiceAleatorio];
 }
 
-string retornaPalavraComMascara(string palavra, int tamanhoDaPalavra){
+string retornaPalavraComMascara(int tamanhoDaPalavra){
 
     int cont = 0;
     string palavraComMascara;
@@ -46,9 +59,8 @@ void exibeStatus(string palavraComMascara, int tamanhoDaPalavra, int tentativasR
     cout << "\nTentativas Restantes:" << tentativasRestantes;
 
     //Exibe as letras arriscadas
-    int cont;
     cout << "\nLetras arriscadas:";
-    for(cont = 0; cont < letrasJaArriscadas.size();cont++){
+    for(size_t cont = 0; cont < letrasJaArriscadas.size();cont++){
         cout << letrasJaArriscadas[cont] << ", ";
     }
 
@@ -69,6 +81,9 @@ int jogar(int numeroDeJogadores){
 
         cout << "\nDigite uma palavra:";
         cin >> palavra;
+        for(size_t i = 0; i < palavra.size(); i++){
+            palavra[i] = tolower((unsigned char)palavra[i]);
+        }
 
     }
 
@@ -76,7 +91,7 @@ int jogar(int numeroDeJogadores){
     int tamanhoDaPalavra = palavra.size();
 
     //Palavra mascarada
-    string palavraComMascara = retornaPalavraComMascara(palavra, tamanhoDaPalavra);
+    string palavraComMascara = retornaPalavraComMascara(tamanhoDaPalavra);
 
     ///Variáveis Gerais
     int tentativas = 0, maximoDeTentativas = 10;            //Número de tentativas e erros
@@ -102,39 +117,38 @@ int jogar(int numeroDeJogadores){
 
         //Se digitar 1 deixa o usuário arriscar a palavra inteira
         if(letra == '1'){
+            cout << "Digite a palavra:";
             cin >> palavraArriscada;
+            for(size_t i = 0; i < palavraArriscada.size(); i++){
+                palavraArriscada[i] = tolower((unsigned char)palavraArriscada[i]);
+            }
             if(palavraArriscada == palavra){
                  palavraComMascara = palavraArriscada;
             }else{
                  tentativas = maximoDeTentativas;
             }
+            continue;
         }
 
-        //Percorre as letras já arriscadas
-        for(cont = 0; cont < tentativas; cont++){
+        letra = tolower((unsigned char)letra);
 
-            //Se encontrar a letra
-            if(letrasJaArriscadas[cont] == letra){
-
-                mensagem = "Essa letra ja foi digitada!";
-
-                //Indica com a variável booleana
-                jaDigitouLetra = true;
-
-            }
+        //Verifica se a letra já foi arriscada
+        if(letrasJaArriscadas.find(letra) != string::npos){
+            mensagem = "Essa letra ja foi digitada!";
+            jaDigitouLetra = true;
         }
 
         //Se for uma letra nova
         if(jaDigitouLetra == false){
 
             //Incrementa as letras já arriscadas
-            letrasJaArriscadas += tolower(letra);
+            letrasJaArriscadas += letra;
 
             //Percorre a palavra real e
             for(cont = 0; cont < tamanhoDaPalavra; cont++){
 
                 //Se a letra existir na palavra escondida
-                if(palavra[cont] == tolower(letra)){
+                if(palavra[cont] == letra){
 
                     //Faço aquela letra aparecer na palavraComMascara
                     palavraComMascara[cont] = palavra[cont];
@@ -171,18 +185,18 @@ int jogar(int numeroDeJogadores){
         cout << "Parabens, você venceu!";
         cout << "\nDeseja reiniciar?";
         cout << "\n1-Sim";
-        cout << "\n2-Nao";
-        cin >> opcao;
+        cout << "\n2-Nao\n";
+        opcao = leInteiro();
         return opcao;
 
     }else{
 
         limpaTela();
-        cout << "Bleh, você perdeu!";
+        cout << "Bleh, você perdeu! A palavra era: " << palavra;
         cout << "\nDeseja reiniciar?";
         cout << "\n1-Sim";
-        cout << "\n2-Nao";
-        cin >> opcao;
+        cout << "\n2-Nao\n";
+        opcao = leInteiro();
         return opcao;
     }
 
@@ -193,8 +207,8 @@ void menuInicial(){
     //Opção escolhida pelo usuário
     int opcao = 0;
 
-    //Enquanto o jogador não digita uma opcao válida, mostra o menu novamente
-    while(opcao < 1 || opcao > 3){
+    //Mostra o menu até o jogador escolher sair
+    while(opcao != 4){
         limpaTela();
         cout << "Bem vindo ao Jogo";
         cout << "\n1 - Jogar Sozinho";
@@ -204,40 +218,37 @@ void menuInicial(){
         cout << "\nEscolha uma opcao e tecle ENTER:";
 
         //Faz a leitura da opcao
-        cin >> opcao;
+        opcao = leInteiro();
 
         //Faz algo de acordo com a opcao escolhida
         switch(opcao){
             case 1:
-                //Inicia o jogo
-                if(jogar(1) == 1){
-                    menuInicial();
+                //Inicia o jogo; se não quiser reiniciar, sai
+                if(jogar(1) != 1){
+                    opcao = 4;
                 }
                 break;
             case 2:
-                //Inicia o jogo
-                if(jogar(2) == 1){
-                    menuInicial();
+                if(jogar(2) != 1){
+                    opcao = 4;
                 }
                 break;
             case 3:
                 //Mostra informacoes do Jogo
-                cout << "Informacoes do jogo";
                 limpaTela();
                 cout << "Jogo desenvolvido por Joao em 2017";
                 cout << "\n1 - Voltar";
-                cout << "\n2 - Sair";
-                cin >> opcao;
-                if(opcao == 1){
-                    menuInicial();
+                cout << "\n2 - Sair\n";
+                if(leInteiro() != 1){
+                    opcao = 4;
                 }
-
                 break;
             case 4:
-                cout << "Ate mais!";
                 break;
         }
     }
+
+    cout << "Ate mais!\n";
 
 }
 
