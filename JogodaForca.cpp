@@ -12,10 +12,19 @@ void limpaTela(){
     system("clear");
 }
 
+//Se a entrada acabou (EOF / Ctrl+D), encerra o programa em vez de ficar em loop
+void encerraSeFimDaEntrada(){
+    if(cin.eof()){
+        cout << "\nAte mais!\n";
+        exit(0);
+    }
+}
+
 //Le um inteiro de forma segura (retorna -1 se a entrada for invalida)
 int leInteiro(){
     int valor;
     if(!(cin >> valor)){
+        encerraSeFimDaEntrada();
         cin.clear();
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
         return -1;
@@ -51,7 +60,7 @@ string retornaPalavraComMascara(int tamanhoDaPalavra){
     return palavraComMascara;
 }
 
-void exibeStatus(string palavraComMascara, int tamanhoDaPalavra, int tentativasRestantes, string letrasJaArriscadas, string mensagem){
+void exibeStatus(const string& palavraComMascara, int tamanhoDaPalavra, int tentativasRestantes, const string& letrasJaArriscadas, const string& mensagem){
 
     //cout << "A palavra secreta eh: " << palavra << "(Tamanho:" << tamanhoDaPalavra << ")";
     cout << mensagem;
@@ -81,6 +90,7 @@ int jogar(int numeroDeJogadores){
 
         cout << "\nDigite uma palavra:";
         cin >> palavra;
+        encerraSeFimDaEntrada();
         for(size_t i = 0; i < palavra.size(); i++){
             palavra[i] = tolower((unsigned char)palavra[i]);
         }
@@ -114,11 +124,13 @@ int jogar(int numeroDeJogadores){
         //Lê um palpite
         cout << "\nDigite uma letra (Ou digite 1 para arriscar a palavra):";
         cin >> letra;
+        encerraSeFimDaEntrada();
 
         //Se digitar 1 deixa o usuário arriscar a palavra inteira
         if(letra == '1'){
             cout << "Digite a palavra:";
             cin >> palavraArriscada;
+            encerraSeFimDaEntrada();
             for(size_t i = 0; i < palavraArriscada.size(); i++){
                 palavraArriscada[i] = tolower((unsigned char)palavraArriscada[i]);
             }
