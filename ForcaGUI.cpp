@@ -4,6 +4,8 @@
 // Jogar:     ./forca
 
 #include <SFML/Graphics.hpp>
+
+#include "ForcaLogica.hpp"
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -19,8 +21,6 @@ using namespace std;
 // ---------------------------------------------------------------- constantes
 const int LARGURA = 800;
 const int ALTURA = 680;
-const int MAXIMO_DE_ERROS = 6;
-const size_t TAMANHO_MAXIMO_PALAVRA = 16;
 
 const sf::Color COR_FUNDO(24, 28, 38);
 const sf::Color COR_TEXTO(235, 238, 245);
@@ -32,55 +32,6 @@ const sf::Color COR_BOTAO_HOVER(66, 78, 104);
 const sf::Color COR_BOTAO_OFF(34, 39, 52);
 
 enum class Estado { Menu, Categoria, EscolhePalavra, Jogando, Fim };
-
-struct Palavra {
-    string categoria;
-    string texto;
-};
-
-// Lista de emergencia, usada se palavras.txt nao for encontrado
-const vector<Palavra> PALAVRAS_PADRAO = {
-    {"Frutas", "abacaxi"},   {"Frutas", "manga"},      {"Frutas", "morango"},
-    {"Animais", "elefante"}, {"Animais", "girafa"},    {"Animais", "pinguim"},
-    {"Objetos", "teclado"},  {"Objetos", "bicicleta"}, {"Lugares", "montanha"},
-};
-
-bool palavraValida(const string& p) {
-    if (p.size() < 2 || p.size() > TAMANHO_MAXIMO_PALAVRA) return false;
-    for (char c : p)
-        if (c < 'a' || c > 'z') return false;
-    return true;
-}
-
-string aparar(const string& s) {
-    size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == string::npos) return "";
-    size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
-
-// Le "Categoria;palavra" por linha. Ignora linhas vazias, comentarios (#) e palavras invalidas.
-vector<Palavra> carregaPalavras() {
-    vector<Palavra> lista;
-    const char* caminhos[] = {"palavras.txt", "../palavras.txt"};
-    for (const char* caminho : caminhos) {
-        ifstream arq(caminho);
-        if (!arq) continue;
-        string linha;
-        while (getline(arq, linha)) {
-            linha = aparar(linha);
-            if (linha.empty() || linha[0] == '#') continue;
-            size_t pv = linha.find(';');
-            if (pv == string::npos) continue;
-            string cat = aparar(linha.substr(0, pv));
-            string pal = aparar(linha.substr(pv + 1));
-            for (char& c : pal) c = (char)tolower((unsigned char)c);
-            if (!cat.empty() && palavraValida(pal)) lista.push_back({cat, pal});
-        }
-        if (!lista.empty()) return lista;
-    }
-    return PALAVRAS_PADRAO;
-}
 
 // ------------------------------------------------------------------ helpers
 sf::Font fonte;
@@ -146,60 +97,6 @@ struct Botao {
         alvo.draw(r);
         texto(alvo, rotulo, area.left + area.width / 2.f, area.top + (area.height - tamanho * 1.4f) / 2.f,
               tamanho, ativo ? corTexto : sf::Color(90, 96, 110), true);
-    }
-};
-
-// ------------------------------------------------------------------- jogo
-struct Jogo {
-    string palavra;
-    string arriscadas;  // letras ja tentadas (maiusculas)
-    int erros = 0;
-    bool doisJogadores = false;
-    string mensagem;
-    string dica;  // categoria da palavra
-
-    void novo(const string& p, const string& d) {
-        palavra = p;
-        dica = d;
-        arriscadas.clear();
-        erros = 0;
-        mensagem = "Digite uma letra!";
-    }
-
-    bool jaArriscou(char l) const { return arriscadas.find(l) != string::npos; }
-
-    bool acertou() const {
-        for (char c : palavra)
-            if (!jaArriscou((char)toupper(c))) return false;
-        return true;
-    }
-    bool perdeu() const { return erros >= MAXIMO_DE_ERROS; }
-    bool terminou() const { return acertou() || perdeu(); }
-
-    void arrisca(char l) {
-        l = (char)toupper(l);
-        if (terminou()) return;
-        if (jaArriscou(l)) {
-            mensagem = string("A letra ") + l + " ja foi tentada!";
-            return;
-        }
-        arriscadas += l;
-        if (palavra.find((char)tolower(l)) != string::npos) {
-            mensagem = "Boa! Voce acertou uma letra.";
-        } else {
-            erros++;
-            mensagem = "Que pena, essa letra nao existe.";
-        }
-    }
-
-    string mascara() const {
-        string s;
-        for (char c : palavra) {
-            if (!s.empty()) s += ' ';
-            if (jaArriscou((char)toupper(c)) || perdeu()) s += (char)toupper(c);
-            else s += '_';
-        }
-        return s;
     }
 };
 

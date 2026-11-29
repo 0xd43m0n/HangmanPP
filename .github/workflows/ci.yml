@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make libsfml-dev xvfb xdotool imagemagick cppcheck fonts-dejavu-core
+
+      - name: Lint (cppcheck + -Werror)
+        run: make lint
+
+      - name: Testes unitarios
+        run: make test-unit
+
+      - name: Testes do jogo de terminal
+        run: make test-terminal
+
+      - name: Testes da interface grafica (Xvfb)
+        run: make test-gui
+
+      - name: Testes com sanitizers (ASan + UBSan)
+        run: make test-asan

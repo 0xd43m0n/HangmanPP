@@ -44,3 +44,20 @@ brew install sfml
 ```
 
 A fonte é procurada nos diretórios do sistema (DejaVu, Liberation, Arial...). Se nenhuma for encontrada, coloque um `.ttf` em `fonts/font.ttf`.
+
+## Testes
+
+```bash
+make test        # unitarios + jogo de terminal (rapido, sem janela)
+make test-all    # tudo: lint, unitarios, terminal, interface grafica e sanitizers
+```
+
+| Alvo | O que cobre |
+|---|---|
+| `make test-unit` | Regras do jogo (acerto, erro, repetida, vitória, derrota, máscara), leitura do `palavras.txt` (comentários, lixo, CRLF, maiúsculas) e testes de propriedade com 2000 partidas aleatórias |
+| `make test-terminal` | Versão de terminal de ponta a ponta: menu, modo dupla/sozinho, reiniciar, entradas inválidas, fim de entrada (EOF) e fuzz com entradas aleatórias |
+| `make test-gui` | Interface gráfica de ponta a ponta em um X virtual (Xvfb): simula teclado e mouse e confere as cores dos pixels (teclas, telas de vitória/derrota, menu, placar), além de um teste de estresse com 400 ações aleatórias |
+| `make test-asan` | Repete tudo com AddressSanitizer + UndefinedBehaviorSanitizer |
+| `make lint` | cppcheck e compilação com `-Werror` |
+
+Os testes de interface precisam de `xvfb`, `xdotool` e `imagemagick`. O CI (GitHub Actions) roda tudo a cada push.
