@@ -1,6 +1,6 @@
-# ForcaCpp
+# Hangman++
 
-Jogo da Forca em C++ com duas versões:
+Jogo da Forca (Hangman) em C++ com duas versões:
 
 | Versão | Arquivo | Como rodar |
 |---|---|---|

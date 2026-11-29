@@ -1,4 +1,4 @@
-// Jogo da Forca com interface grafica (SFML 2.x)
+// Hangman++ (Jogo da Forca) com interface grafica (SFML 2.x)
 //
 // Compilar:  make gui     (ou)  g++ -std=c++17 ForcaGUI.cpp -o forca -lsfml-graphics -lsfml-window -lsfml-system
 // Jogar:     ./forca
@@ -163,7 +163,7 @@ int main() {
         return 1;
     }
 
-    sf::RenderWindow janela(sf::VideoMode(LARGURA, ALTURA), "Jogo da Forca", sf::Style::Titlebar | sf::Style::Close);
+    sf::RenderWindow janela(sf::VideoMode(LARGURA, ALTURA), "Hangman++", sf::Style::Titlebar | sf::Style::Close);
     janela.setFramerateLimit(60);
 
     Estado estado = Estado::Menu;
@@ -311,7 +311,7 @@ int main() {
         janela.clear(COR_FUNDO);
 
         if (estado == Estado::Menu) {
-            texto(janela, "JOGO DA FORCA", LARGURA / 2.f, 90, 54, COR_DESTAQUE, true);
+            texto(janela, "HANGMAN++", LARGURA / 2.f, 90, 54, COR_DESTAQUE, true);
             texto(janela, "Adivinhe a palavra antes de completar o boneco", LARGURA / 2.f, 160, 18,
                   sf::Color(160, 168, 184), true);
             bSozinho.desenha(janela, mouse);
